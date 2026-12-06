@@ -2,6 +2,23 @@
 
 本项目的版本演进：`@meditor/editor` 组件包与 MEditor 桌面应用各自独立编版本。
 
+## @meditor/editor 0.5.4
+
+### @meditor/editor（组件包）
+
+### 新增
+
+- **`outlineDefaultOpen` 选项**：编辑器就绪后自动展开右侧大纲面板（默认 `false`，行为不变）。
+  宿主不再需要自己拿 `setOutlineOpen` 在 `onOutlineOpenChange`/就绪时机上补一刀；
+  工具栏按钮态随 `onOutlineApiReady` 同步，避免「面板已开、按钮未高亮」的错位。
+
+### 修复
+
+- **发布包 `dist-types` 陈旧双树**：`tsc` 声明输出不清空 `dist-types`，上游结构漂移后顶层残留
+  旧 `index.d.ts`/`meditor.d.ts`，而 `types` 入口恰好指向顶层——已发布的 0.5.2 运行时有
+  `setOutlineOpen` 等新 API、类型面却没有（19 个成员的旧 `MeditorApi`）。现构建先清空
+  `dist-types` 再产出，`types` 入口改指 `./dist-types/src/index.d.ts`（新鲜树的真实落点）。
+
 ## @meditor/editor 0.5.3 / MEditor 桌面应用 0.1.9
 
 ### @meditor/editor（组件包）

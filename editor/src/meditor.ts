@@ -93,6 +93,8 @@ export interface MeditorOptions extends MilkdownEditorProps {
   onHeadingsChange?: (headings: MeditorHeading[]) => void;
   /** 大纲面板开关态变更回调(工具栏按钮与宿主 API 触发均通知,宿主据此同步菜单态)。 */
   onOutlineOpenChange?: (open: boolean) => void;
+  /** 大纲面板默认展开(编辑器就绪后立即展开右侧大纲;默认 false)。 */
+  outlineDefaultOpen?: boolean;
 }
 
 
@@ -249,6 +251,7 @@ export function createMeditor(options: MeditorOptions): MeditorApi {
     headingNumbering,
     onHeadingsChange,
     onOutlineOpenChange,
+    outlineDefaultOpen,
   } = options;
 
   // --- 块手柄生效状态:显式配置优先;未配置时简洁模式(面板窄空间)默认关闭 ---
@@ -512,6 +515,8 @@ export function createMeditor(options: MeditorOptions): MeditorApi {
     },
     onOutlineApiReady: (api) => {
       toolbarOutlineApi = api;
+      // 默认展开(或就绪前经 API 展开)发生在工具栏就绪之前时,补一次按钮态同步。
+      api?.setMode({ active: outlineOpen });
     },
     // 工具栏 AI 按钮 → AI 会话框开关;按钮态由就绪回调注入的 API 驱动。
     onToggleAi: () => {
@@ -770,6 +775,10 @@ export function createMeditor(options: MeditorOptions): MeditorApi {
       .then(() => {
         requestAnimationFrame(() => {
           runtime.installRuntimePlugins();
+          // 大纲面板默认展开:就绪后按当前标题清单打开(此时 viewCtx 可用)。
+          if (outlineDefaultOpen) {
+            applyOutline(true);
+          }
         });
       })
       .catch((err: unknown) => {

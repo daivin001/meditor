@@ -1,20 +1,20 @@
 {
   "name": "@meditor/editor",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "private": false,
   "type": "module",
   "description": "Meditor — 纯 TS DOM 的 Milkdown Markdown 所见即所得编辑器组件包（无框架依赖）",
   "main": "./dist/meditor.js",
   "module": "./dist/meditor.js",
-  "types": "./dist-types/index.d.ts",
+  "types": "./dist-types/src/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist-types/index.d.ts",
+      "types": "./dist-types/src/index.d.ts",
       "import": "./dist/meditor.js"
     },
     "./style.css": "./dist/meditor.css",
     "./style-inline": {
-      "types": "./dist-types/style-inline.d.ts",
+      "types": "./dist-types/src/style-inline.d.ts",
       "import": "./dist/style-inline.js"
     }
   },
@@ -28,7 +28,7 @@
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "tsc -p tsconfig.build.json && vite build",
+    "build": "node -e \"require('node:fs').rmSync('dist-types',{recursive:true,force:true})\" && tsc -p tsconfig.build.json && vite build",
     "test": "vitest run"
   },
   "keywords": [
@@ -53,8 +53,8 @@
     "@milkdown/preset-gfm": "^7.22.1",
     "@milkdown/prose": "^7.22.1",
     "@milkdown/utils": "^7.22.1",
-    "@meditor/jsonview": "^0.1.0",
-    "@meditor/mtable": "^0.1.0",
+    "@pagepen/jsonview": "^0.1.0",
+    "@pagepen/mtable": "^0.1.0",
     "katex": "^0.16.47",
     "mermaid": "^12.1.0",
     "prosemirror-search": "^1.1.1",
@@ -64,7 +64,9 @@
     "remark-math": "^6.0.0",
     "y-prosemirror": "^1.3.7",
     "y-protocols": "^1.0.7",
-    "yjs": "^13.6.32"
+    "yjs": "^13.6.32",
+    "@meditor/jsonview": "^0.1.0",
+    "@meditor/mtable": "^0.1.0"
   },
   "devDependencies": {
     "typescript": "^5.6.3",
