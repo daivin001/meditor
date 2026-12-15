@@ -2,6 +2,20 @@
 
 本项目的版本演进：`@meditor/editor` 组件包与 MEditor 桌面应用各自独立编版本。
 
+## @meditor/editor 0.5.5
+
+### @meditor/editor（组件包）
+
+### 新增
+
+- **`toolbar.background` 选项**：工具栏底色外部传参（缺省跟随主题 `--zt-elevated`，行为不变）。
+  底色写入工具栏根节点的 `--zt-toolbar-bg` CSS 变量（样式表按
+  `var(--zt-toolbar-bg, var(--zt-elevated))` 取值），可传任意 CSS 颜色值
+  （字面量 / `transparent` / `var(--x)`）——宿主把编辑器贴平融入面板时
+  （云笔记 `editor-host .zt-md { background: transparent }`），工具栏灰条卡在中间
+  可用 `toolbar: { background: 'transparent' }` 一并融掉；只影响工具栏本身，
+  代码块/表头等其它 `--zt-elevated` 用处不受影响。
+
 ## @meditor/editor 0.5.4
 
 ### @meditor/editor（组件包）

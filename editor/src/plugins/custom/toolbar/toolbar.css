@@ -1,7 +1,8 @@
 /**
  * toolbar.css — 顶部工具栏样式(语雀风格)
  *
- * 文档流元素(挂 .meditor-toolbar-host),底色与编辑器一致,
+ * 文档流元素(挂 .meditor-toolbar-host),底色默认随主题浅灰(--zt-elevated),
+ * 宿主可用 toolbar.background 覆盖为任意 CSS 颜色(如白底);
  * 左侧绿色圆钮 + 分组分隔线 + 按钮悬浮底色 + 块转换下拉面板。
  */
 
@@ -12,8 +13,9 @@
   flex-wrap: wrap;
   gap: 1px;
   padding: 4px 8px;
-  /* 与块面统一浅灰家族(原 --zt-bg #f5f5f5 偏深;--zt-elevated = fg 4% 混白) */
-  background: var(--zt-elevated);
+  /* 与块面统一浅灰家族(原 --zt-bg #f5f5f5 偏深;--zt-elevated = fg 4% 混白);
+     宿主可用 toolbar.background 覆盖(写入 --zt-toolbar-bg,如白底/透明底)。 */
+  background: var(--zt-toolbar-bg, var(--zt-elevated));
   border-bottom: 1px solid var(--zt-border);
   position: relative;
   font-family: var(--zt-font);

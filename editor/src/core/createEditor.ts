@@ -813,6 +813,7 @@ export const createMilkdownEditorRuntime = (
       ],
       align: options.toolbar?.align,
       visible: options.toolbar?.visible ?? true,
+      background: options.toolbar?.background,
       readOnly: options.readOnly,
       imageUpload: options.imageUpload,
       scrollContainerSelector: options.scrollContainerSelector,

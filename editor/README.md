@@ -60,6 +60,20 @@ toolbar: { align: 'center' }   // 'left'(默认) | 'center'(居中) | 'right'(�
 
 块转换下拉面板会自动跟随触发钮位置，靠右/居中时超宽会向左收拢防溢出。
 
+### 工具栏底色
+
+`toolbar.background` 控制工具栏底色，默认跟随主题浅灰（`--zt-elevated`），可传任意 CSS 颜色值
+（颜色字面量 / `transparent` / `var(--x)` 变量均可），写入工具栏根节点的 `--zt-toolbar-bg`：
+
+```ts
+toolbar: { background: 'transparent' }        // 透明底，融入编辑区表面
+toolbar: { background: '#ffffff' }            // 白底
+toolbar: { background: 'var(--app-panel)' }   // 跟随宿主主题变量
+```
+
+底色只作用于工具栏本身，代码块、表头等其它 `--zt-elevated` 用处不受影响；
+底部 1px 分隔线（`--zt-border`）保留。
+
 ## 中文符号快捷输入
 
 `chineseSymbols`（默认 `true`）控制中文输入法同键符号的快捷输入规则：
@@ -123,7 +137,7 @@ light 主题灰阶为无色偏中性灰（历史版本为蓝调灰，白底上�
 | `locale` | `'zh-CN' \| 'en-US'` |
 | `readOnly` | 只读模式 |
 | `maxHeight` | 编辑区最大高度 |
-| `toolbar` | `{ visible?, mode?: 'simple' \| 'full', align?: 'left' \| 'center' \| 'right', items?, exclude? }` |
+| `toolbar` | `{ visible?, mode?: 'simple' \| 'full', align?: 'left' \| 'center' \| 'right', items?, exclude?, background? }` |
 | `chineseSymbols` | 是否支持中文符号快捷输入（【】任务项、1。/1、有序列表、》引用、～～删除线）；默认 `true` |
 | `blockHandle` | `{ enabled? }` 语雀风格块手柄（+ 插入 / 拖拽）；未配置时随 `toolbar.mode` 联动（simple 关 / full 开） |
 | `slashMenu` | `{ enabled?, items? }` |

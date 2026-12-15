@@ -1010,6 +1010,12 @@ export interface ToolbarConfig {
    * 与 items 可叠加:先取 items(或默认集),再按 exclude 过滤。
    */
   exclude?: ToolbarCommand[];
+  /**
+   * 工具栏底色(CSS 颜色值:颜色字面量 / transparent / var(--x) 变量均可)。
+   * 缺省跟随主题浅灰(--zt-elevated);宿主可显式改为与编辑区同色(如白底),
+   * 写入工具栏根节点的 --zt-toolbar-bg 变量,不影响其它 --zt-elevated 用处。
+   */
+  background?: string;
 }
 
 /** 定义块手柄(+ 按钮 / 拖拽)配置。 */

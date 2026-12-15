@@ -3,7 +3,7 @@
  *
  * 语雀风格固定工具栏:文档流元素挂载于编辑器上方的 toolbarHost,
  * 事务订阅刷新按钮激活态/撤销重做禁用态,命令统一经 runToolbarCommand 分发。
- * 支持参数控制:items 显式按钮集、mode 简洁/完整、visible 整体显隐。
+ * 支持参数控制:items 显式按钮集、mode 简洁/完整、visible 整体显隐、background 底色。
  */
 import { Plugin, PluginKey, type PluginView } from '@milkdown/prose/state';
 import type { EditorView } from '@milkdown/prose/view';
@@ -53,6 +53,8 @@ export interface ToolbarPluginOptions {
   align?: ToolbarAlign;
   /** 工具栏整体是否显示(默认 true)。 */
   visible?: boolean;
+  /** 工具栏底色(CSS 颜色值;缺省跟随主题 --zt-elevated,写入 --zt-toolbar-bg 变量)。 */
+  background?: string;
   /** 是否只读(只读时工具栏隐藏)。 */
   readOnly?: boolean;
   /** 图片上传配置(图片按钮使用)。 */
@@ -113,6 +115,13 @@ export const createToolbarPlugin = (options: ToolbarPluginOptions) => {
 
         // 对齐方式:data-align 驱动 CSS justify-content(缺省靠左)。
         controller.root.dataset.align = options.align ?? 'left';
+
+        // 底色:宿主可显式指定(如与编辑区同色的白底);写入 CSS 变量而非内联
+        // background,样式表按 var(--zt-toolbar-bg, var(--zt-elevated)) 取值,
+        // 缺省行为不变,也不影响 --zt-elevated 的其它用处(代码块/表头等)。
+        if (options.background) {
+          controller.root.style.setProperty('--zt-toolbar-bg', options.background);
+        }
 
         /**
          * 控制链接弹层展开状态。
