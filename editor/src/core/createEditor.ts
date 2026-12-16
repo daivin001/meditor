@@ -64,6 +64,11 @@ import {
   markdownOffsetFromDocPos,
   serializeBlock,
 } from './markdown-position';
+import {
+  configureNativeMarkdownParagraphs,
+  joinNativeEmptyParagraph,
+  serializeNativeHardBreak,
+} from './markdown-serialization';
 import { remoteSelectionHighlightPlugin, remoteSelectionKey } from './remote-selection';
 import { resolvePresetPlugins } from '../plugins/preset-common';
 import {
@@ -853,11 +858,14 @@ export const createMilkdownEditorRuntime = (
     configureTableCellSpanSchemas(ctx);
     configureTableRowSpanSchema(ctx);
     configureTableSpanSchema(ctx);
+    // 段落与硬换行统一为原生 CommonMark：不以 `<br />` 作为文档存储格式。
+    configureNativeMarkdownParagraphs(ctx);
     // 序列化输出紧凑化:标题相邻块之间单换行(config 阶段更新,Init 阶段据此
     // 重建 remark 处理器;解析行为不变,仅影响 getMarkdown/存盘输出)。
     ctx.update(remarkStringifyOptionsCtx, (options) => ({
       ...options,
-      join: [...(options.join ?? []), joinCompactHeading],
+      join: [...(options.join ?? []), joinCompactHeading, joinNativeEmptyParagraph],
+      handlers: { ...options.handlers, break: serializeNativeHardBreak },
     }));
     ctx.set(rootCtx, options.root);
     ctx.set(defaultValueCtx, options.markdown);
