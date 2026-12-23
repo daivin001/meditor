@@ -21,6 +21,8 @@ export interface PresetPluginExports {
   toggle: unknown | unknown[];
   /** JSON 数据视图块(jsondata-view)插件组实例。 */
   jsondataView: unknown | unknown[];
+  /** 通用外部结构化内容块(yunbiji-embed 围栏)插件组实例。 */
+  embedBlock: unknown | unknown[];
   /** 媒体嵌入块(视频/音频/书签/内嵌)插件组实例。 */
   mediaEmbed: unknown | unknown[];
   /** 任务列表块转换快捷键实例。 */
@@ -197,6 +199,7 @@ export const resolvePresetPlugins = (
   appendPluginDescriptors(descriptors, 'callout', pluginExports.callout);
   appendPluginDescriptors(descriptors, 'toggle', pluginExports.toggle);
   appendPluginDescriptors(descriptors, 'jsondata-view', pluginExports.jsondataView);
+  appendPluginDescriptors(descriptors, 'embed-block', pluginExports.embedBlock);
   appendPluginDescriptors(descriptors, 'media-embed', pluginExports.mediaEmbed);
   appendPluginDescriptors(descriptors, 'task-list-transform-keymap', pluginExports.taskListTransformKeymap);
   appendPluginDescriptors(

@@ -44,6 +44,13 @@ import {
 import { translateMarkdown } from './lib/translate';
 import { createMeditorCollab, type MeditorCollabApi } from './collab';
 import { isMac } from './utils/platform';
+import type {
+  MeditorExternalBlockExtension,
+  MeditorExternalBlockInsertResult,
+  MeditorExternalBlockInsertSpec,
+  MeditorExternalBlockUpdateSpec,
+} from './plugins/custom/embed-block';
+import type { MeditorExtensionMenuConfig } from './types/editor';
 
 // 双栏同步对侧面板结构(消费侧类型声明用)。
 export type { MeditorSplitSyncPartner, SplitScrollSyncHandle } from './lib/split-scroll-sync';
@@ -95,6 +102,24 @@ export interface MeditorOptions extends MilkdownEditorProps {
   onOutlineOpenChange?: (open: boolean) => void;
   /** 大纲面板默认展开(编辑器就绪后立即展开右侧大纲;默认 false)。 */
   outlineDefaultOpen?: boolean;
+  /**
+   * 宿主注册的外部内容块扩展(通用外部结构化内容块;按块 payload.type 分发渲染)。
+   * 未注册 type 的块以内置通用降级卡渲染(fallback 快照),内容无损保留;
+   * 配套实例 API:insertBlock / updateBlock / removeBlock / flush。
+   */
+  extensions?: MeditorExternalBlockExtension[];
+  /**
+   * 工具栏扩展入口(emoji 按钮右侧的扩展功能下拉,file-addition-one 图标;
+   * 菜单项执行交给宿主 onClick;未配置不渲染,内置工具栏行为不变)。
+   */
+  extensionMenu?: MeditorExtensionMenuConfig;
+  /**
+   * 全屏遮罩开合回调(图片上传对话框/图片预览标注编辑等模态遮罩出现或全部
+   * 关闭时触发;open = 是否存在任一全屏遮罩)。宿主跨文档堆叠语境(iframe
+   * 嵌入)下,iframe 内部任何 z-index 都盖不住宿主页面的固定顶层件(如自绘
+   * 窗口钮),宿主据此暂时让位。未传时不装观察器,零开销。
+   */
+  onOverlayOpenChange?: (open: boolean) => void;
 }
 
 
@@ -197,6 +222,25 @@ export interface MeditorApi {
   setFocusMode: (active: boolean) => void;
   /** 开启/关闭打字机模式(光标行保持视口垂直居中)。 */
   setTypewriterMode: (active: boolean) => void;
+  /**
+   * 在当前光标/选区处插入外部内容块(通用外部结构化内容块)。
+   * 只读/未就绪/载荷非法返回 null;无可用落点时兜底文末追加(position='end',
+   * 宿主可据此提示「已插入到文末」)。
+   */
+  insertBlock: (spec: MeditorExternalBlockInsertSpec) => MeditorExternalBlockInsertResult | null;
+  /**
+   * 按 blockId 更新外部内容块载荷(字段级合并;fallback 整体替换;
+   * version/blockId/type 保留键不可改写)。未就绪/未找到/只读返回 false。
+   */
+  updateBlock: (blockId: string, update: MeditorExternalBlockUpdateSpec) => boolean;
+  /** 按 blockId 删除外部内容块。未就绪/未找到/只读返回 false。 */
+  removeBlock: (blockId: string) => boolean;
+  /**
+   * 可等待 flush:确保编辑器内部输入与序列化变更已稳定——防抖窗口内的最后一次
+   * onChange 立即送达(含源码模式文本框的待发变更),resolve 后 getMarkdown()
+   * 即为最新内容。宿主保存/切换/卸载前调用。
+   */
+  flush: () => Promise<void>;
 }
 
 /**
@@ -252,6 +296,9 @@ export function createMeditor(options: MeditorOptions): MeditorApi {
     onHeadingsChange,
     onOutlineOpenChange,
     outlineDefaultOpen,
+    extensions,
+    extensionMenu,
+    onOverlayOpenChange,
   } = options;
 
   // --- 块手柄生效状态:显式配置优先;未配置时简洁模式(面板窄空间)默认关闭 ---
@@ -283,6 +330,31 @@ export function createMeditor(options: MeditorOptions): MeditorApi {
     resolvedMessages,
     maxHeight,
   });
+
+  // --- 全屏遮罩开合观察(宿主跨文档堆叠让位用;未传回调不装,零开销) ---
+  // 覆盖两类模态遮罩:图片上传对话框(overlay 挂 portalContainer,display 内联
+  // 切换开合)与图片预览标注编辑(宿主挂 document.body 顶层,挂载/移除即开/关)。
+  // emoji picker 等小浮层不遮全屏,不参与统计。
+  const countModalOverlays = (): number => {
+    let count = 0;
+    portalContainer.querySelectorAll<HTMLElement>('.zt-md-image-upload-dialog-overlay').forEach((el) => {
+      if (el.style.display !== 'none') count += 1;
+    });
+    count += document.body.querySelectorAll(':scope > .zt-md-image-preview-host').length;
+    return count;
+  };
+  let lastModalOverlayCount = -1;
+  const overlayObserver = onOverlayOpenChange ? new MutationObserver(() => {
+    const count = countModalOverlays();
+    if (count !== lastModalOverlayCount) {
+      lastModalOverlayCount = count;
+      onOverlayOpenChange(count > 0);
+    }
+  }) : null;
+  if (overlayObserver) {
+    overlayObserver.observe(portalContainer, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
+    overlayObserver.observe(document.body, { childList: true });
+  }
 
   // --- 受控/非受控状态 ---
   // value/onChange 从 options 读取(不可解构快照):受控轮询闭包必须每次读
@@ -486,6 +558,10 @@ export function createMeditor(options: MeditorOptions): MeditorApi {
     },
     // 大纲面板开关态变更(宿主据此同步菜单/侧栏态)。
     onOutlineOpenChange,
+    // 宿主注册的外部内容块扩展(展示面按块 payload.type 分发)。
+    extensions,
+    // 工具栏扩展入口(emoji 右侧下拉;菜单项执行交宿主)。
+    extensionMenu,
     // 搜索面板在 runtime 之后才创建,回调运行时 searchPanel 变量已初始化。
     onOpenSearch: () => openSearchPanel(),
     // 工具栏翻译按钮 → 整篇翻译编排;按钮态由就绪回调注入的 API 驱动。
@@ -1061,6 +1137,19 @@ export function createMeditor(options: MeditorOptions): MeditorApi {
     setTypewriterMode: (active) => {
       applyTypewriterMode(active);
     },
+    insertBlock: (spec) => runtime.insertExternalBlock(spec),
+    updateBlock: (blockId, update) => runtime.updateExternalBlock(blockId, update),
+    removeBlock: (blockId) => runtime.removeExternalBlock(blockId),
+    flush: async (): Promise<void> => {
+      // 源码模式文本框的待发变更立即落位(与防抖周期同频的输入缓冲)。
+      if (sourceInputTimer !== null) {
+        clearTimeout(sourceInputTimer);
+        sourceInputTimer = null;
+        handleChange(currentMarkdown);
+      }
+      // 富文本层防抖窗口内的最后一次 onChange 立即送达(内部同步调用 handleChange)。
+      await runtime.flushPendingChanges();
+    },
     setSplitPartner: (partner) => {
       splitSyncHandle?.destroy();
       splitSyncHandle = null;
@@ -1102,6 +1191,12 @@ export function createMeditor(options: MeditorOptions): MeditorApi {
       if (sourceInputTimer !== null) {
         clearTimeout(sourceInputTimer);
         sourceInputTimer = null;
+      }
+      overlayObserver?.disconnect();
+      if (lastModalOverlayCount > 0) {
+        // 销毁时遮罩随 DOM 移除:宿主侧状态复位(destroy 不触发 MutationObserver 回调)。
+        lastModalOverlayCount = 0;
+        onOverlayOpenChange?.(false);
       }
       splitSyncHandle?.destroy();
       splitSyncHandle = null;

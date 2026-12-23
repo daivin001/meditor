@@ -29,6 +29,7 @@ import type {
   ToolbarOutlineApi,
   ToolbarTranslateApi,
   ToolbarAiApi,
+  MeditorExtensionMenuConfig,
 } from '../types/editor';
 import type { Node as ProseNode } from '@milkdown/prose/model';
 import { Decoration, DecorationSet } from '@milkdown/prose/view';
@@ -86,6 +87,19 @@ import {
   JSONDATA_VIEW_NODE_NAMES,
 } from '../plugins/custom/jsondata-view';
 import { mediaEmbed, createMediaEmbedNodeView } from '../plugins/custom/media-embed';
+import {
+  embedBlock,
+  createEmbedBlockNodeView,
+  EMBED_BLOCK_NODE_NAME,
+} from '../plugins/custom/embed-block';
+import { createEmbedExtensionRegistry } from '../plugins/custom/embed-block';
+import type {
+  MeditorExternalBlockExtension,
+  MeditorExternalBlockInsertResult as ExternalBlockInsertResult,
+  MeditorExternalBlockInsertSpec as ExternalBlockInsertSpec,
+  MeditorExternalBlockUpdateSpec as ExternalBlockUpdateSpec,
+} from '../plugins/custom/embed-block';
+import { insertEmbedBlockTransaction, removeEmbedBlockTransaction, updateEmbedBlockTransaction } from '../plugins/custom/embed-block';
 import { blockquoteBackspaceLiftPlugin } from '../plugins/custom/blockquote/blockquote-backspace-lift';
 import {
   dropCursorPlugin,
@@ -255,6 +269,20 @@ export interface MilkdownEditorRuntime {
   setTypewriterMode: (active: boolean) => void;
   /** AI 流式插入控制器(底部会话框生成内容实时入文档)。 */
   aiStream: AiStreamController;
+  /**
+   * 在光标/选区处插入外部内容块(通用外部结构化内容块;yunbiji-embed 围栏)。
+   * 只读/未就绪/载荷非法返回 null;无可用落点时兜底文末追加(position='end')。
+   */
+  insertExternalBlock: (spec: ExternalBlockInsertSpec) => ExternalBlockInsertResult | null;
+  /** 按 blockId 更新外部内容块载荷(字段级合并);未就绪/未找到/只读返回 false。 */
+  updateExternalBlock: (blockId: string, update: ExternalBlockUpdateSpec) => boolean;
+  /** 按 blockId 删除外部内容块;未就绪/未找到/只读返回 false。 */
+  removeExternalBlock: (blockId: string) => boolean;
+  /**
+   * 可等待 flush:把防抖窗口内的最后一次 onChange 立即送达宿主并等待送达完成
+   * (宿主保存前调用,保证 getMarkdown 为最新;未就绪时无待发内容直接完成)。
+   */
+  flushPendingChanges: () => Promise<void>;
   destroy: () => void;
 }
 
@@ -285,6 +313,13 @@ export interface CreateMilkdownEditorRuntimeOptions {
   blockHandle?: BlockHandleConfig;
   /** 显示控制布局块能力配置(js 沙箱执行开关等)。 */
   layoutBlock?: LayoutBlockConfig;
+  /**
+   * 宿主注册的外部内容块扩展(通用外部结构化内容块展示面;按 payload.type 分发)。
+   * 未注册 type 的块由内置通用降级卡渲染(fallback 快照),内容无损保留。
+   */
+  extensions?: MeditorExternalBlockExtension[];
+  /** 宿主扩展入口(工具栏 emoji 右侧扩展下拉;未配置不渲染,内置工具栏不变)。 */
+  extensionMenu?: MeditorExtensionMenuConfig;
   /** 是否支持中文符号快捷输入(默认 true)。 */
   chineseSymbols?: boolean;
   /** 自动配对括号(默认 true)。 */
@@ -342,6 +377,17 @@ export interface CreateMilkdownEditorRuntimeOptions {
  * destroy 时 flush 保证尾笔不丢。onChange 签名与回调语义不变。
  */
 const ONCHANGE_TRAILING_DEBOUNCE_MS = 150;
+
+/**
+ * 判断视图当前是否可编辑(props.editable 优先,对齐 jsondata-view NodeView 判定)。
+ */
+const isEditorViewEditable = (view: EditorView): boolean => {
+  if (typeof view.props.editable === 'function') {
+    return view.props.editable(view.state);
+  }
+
+  return view.editable;
+};
 
 
 /**
@@ -729,6 +775,7 @@ export const createMilkdownEditorRuntime = (
     callout,
     toggle,
     jsondataView,
+    embedBlock,
     mediaEmbed,
     taskListTransformKeymap: createTaskListTransformKeymap(options.shortcutMode),
     inlineCodeBoundaryNavigation: inlineCodeBoundaryNavigationPlugin,
@@ -809,6 +856,7 @@ export const createMilkdownEditorRuntime = (
       shortcutMode: options.shortcutMode,
       mode: options.toolbar?.mode,
       items: options.toolbar?.items,
+      extensionMenu: options.extensionMenu,
       // 扩展语法关闭时收起对应按钮(与宿主 exclude 叠加)。
       exclude: [
         ...(options.toolbar?.exclude ?? []),
@@ -923,6 +971,10 @@ export const createMilkdownEditorRuntime = (
         ['toggle', createToggleNodeView(messages)] as NodeViewEntry,
         ...jsondataViewNodeViews,
         ['media_embed', createMediaEmbedNodeView(messages)] as NodeViewEntry,
+        // 通用外部结构化内容块:注册表由宿主 createMeditor({ extensions }) 注入。
+        [EMBED_BLOCK_NODE_NAME, createEmbedBlockNodeView(
+          createEmbedExtensionRegistry(options.extensions),
+        )] as NodeViewEntry,
         ['meditor_toc', createTocNodeView(messages)] as NodeViewEntry,
         ['meditor_ai_stream', createAiStreamNodeView(messages)] as NodeViewEntry,
       ];
@@ -1108,6 +1160,38 @@ export const createMilkdownEditorRuntime = (
       writingMode.setTypewriterMode(active);
     },
     aiStream: aiStreamController,
+    insertExternalBlock: (spec) => {
+      const ctxData = getViewCtx();
+      if (!ctxData) return null;
+      const outcome = insertEmbedBlockTransaction(ctxData.view.state, spec, {
+        readOnly: !isEditorViewEditable(ctxData.view),
+      });
+      if (!outcome) return null;
+      ctxData.view.dispatch(outcome.tr.scrollIntoView());
+      return outcome.result;
+    },
+    updateExternalBlock: (blockId, update) => {
+      const ctxData = getViewCtx();
+      if (!ctxData) return false;
+      if (!isEditorViewEditable(ctxData.view)) return false;
+      const tr = updateEmbedBlockTransaction(ctxData.view.state, blockId, update);
+      if (!tr) return false;
+      ctxData.view.dispatch(tr);
+      return true;
+    },
+    removeExternalBlock: (blockId) => {
+      const ctxData = getViewCtx();
+      if (!ctxData) return false;
+      if (!isEditorViewEditable(ctxData.view)) return false;
+      const tr = removeEmbedBlockTransaction(ctxData.view.state, blockId);
+      if (!tr) return false;
+      ctxData.view.dispatch(tr);
+      return true;
+    },
+    flushPendingChanges: async (): Promise<void> => {
+      // 防抖窗口内的最后一次编辑立即送达宿主(与 destroy 同一语义,但不销毁)。
+      debouncedOnChange.flush();
+    },
     setEditable: (editable: boolean): void => {
       // 运行时只读切换:更新视图 props 的 editable(禁用用户输入,不影响程序性 dispatch)。
       getViewCtx()?.view.setProps({ editable: () => editable });

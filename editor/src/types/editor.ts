@@ -628,8 +628,48 @@ export interface SlashMenuItem {
   group: string;
   /** 菜单项图标键名(对应 lucide-react 图标)。 */
   icon?: string;
-  /** 菜单项对应命令。 */
-  command: SlashMenuCommand;
+  /**
+   * 菜单项内联 SVG 标记(宿主提供的受信 SVG;存在时优先于 icon 键名渲染)。
+   */
+  svg?: string;
+  /** 菜单项对应命令(宿主扩展项可用任意唯一虚拟命令名,如 'ext:insert-mail')。 */
+  command: SlashMenuCommand | (string & {});
+  /** 额外过滤关键词(slash 查询按 label/group/command/id 之外再匹配这些词)。 */
+  keywords?: string[];
+  /**
+   * 自定义执行回调(宿主扩展项;存在时优先于内置命令分发,选中后菜单收起
+   * 并回调,文档插入逻辑由宿主自治)。
+   */
+  onSelect?: () => void;
+}
+
+/**
+ * 工具栏扩展入口项(宿主注册;渲染进 emoji 按钮右侧的扩展下拉菜单)。
+ */
+export interface MeditorExtensionMenuItem {
+  /** 项唯一标识。 */
+  id: string;
+  /** 菜单文案。 */
+  label: string;
+  /** 图标键名(共享图标库;未知键回退 paragraph)。 */
+  icon?: string;
+  /** 内联 SVG 标记(宿主提供的受信 SVG;存在时优先于 icon 键名渲染)。 */
+  svg?: string;
+  /** 项描述(菜单项 title)。 */
+  description?: string;
+  /** 点击执行(宿主自治)。 */
+  onClick: () => void;
+}
+
+/**
+ * 工具栏扩展入口配置(emoji 按钮右侧的扩展功能下拉;未配置时不渲染按钮,
+ * 内置工具栏行为不变)。
+ */
+export interface MeditorExtensionMenuConfig {
+  /** 触发钮 title(缺省「扩展」)。 */
+  title?: string;
+  /** 菜单项集合(空数组同样不渲染)。 */
+  items: MeditorExtensionMenuItem[];
 }
 
 /** 定义 slash 菜单配置结构。 */
@@ -638,6 +678,11 @@ export interface SlashMenuConfig {
   enabled?: boolean;
   /** 菜单项配置。 */
   items?: SlashMenuItem[];
+  /**
+   * 宿主扩展项(追加到最终菜单集尾部;与 items/默认集并存,slash 过滤
+   * 按 label/group/command/id/keywords 匹配;onSelect 存在时优先于命令分发)。
+   */
+  customItems?: SlashMenuItem[];
 }
 
 /** 定义编辑器内置快捷键的修饰键模式。 */

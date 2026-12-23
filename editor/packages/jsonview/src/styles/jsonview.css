@@ -448,13 +448,6 @@
   color: inherit;
 }
 
-/* 降级提示 */
-.zt-jsonview-invalid {
-  padding: 10px 12px;
-  color: var(--zt-muted, #5e7087);
-  font-size: 12.5px;
-}
-
 /* 只读态 */
 .zt-jsonview-wrapper[data-read-only='true'] .zt-jsonview-input,
 .zt-jsonview-wrapper[data-read-only='true'] .zt-jsonview-field-type {

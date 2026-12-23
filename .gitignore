@@ -24,3 +24,5 @@ Thumbs.db
 .video_agent/
 .zcode/
 out/
+# Mimosa 安全扫描会话状态(工具产物,不入库)
+.mimosa/

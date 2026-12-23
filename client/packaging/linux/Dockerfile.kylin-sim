@@ -1,0 +1,15 @@
+# MEditor 免安装包仿真验收镜像——对标银河麒麟桌面 V10（glibc 2.31，UKUI/GTK 系）
+# 提供：Electron 运行时所需的系统库（桌面发行版默认自带，此处显式装齐）
+#       + Xvfb（无显示器起窗）+ xdotool（窗口断言）
+# 用法：docker build -t meditor-kylin-sim:1 -f packaging/linux/Dockerfile.kylin-sim packaging/linux
+FROM ubuntu:20.04
+
+RUN sed -i 's|archive.ubuntu.com|mirrors.aliyun.com|g; s|security.ubuntu.com|mirrors.aliyun.com|g' /etc/apt/sources.list
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        xvfb xdotool dbus-x11 \
+        libgtk-3-0 libnss3 libasound2 libgbm1 libxss1 libxtst6 \
+        libatk-bridge2.0-0 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 \
+        libxrandr2 libpangocairo-1.0-0 libcairo2 libx11-xcb1 libxcursor1 libxi6 \
+        libappindicator3-1 libayatana-appindicator3-1 \
+    && rm -rf /var/lib/apt/lists/*

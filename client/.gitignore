@@ -4,3 +4,7 @@ src-tauri/target/
 src-tauri/gen/schemas/
 *.local
 src-tauri/target2/
+
+# 麒麟打包链（Electron 运行时 122MB 不入库；产物目录；演练产物）
+electron-linux/electron-linux-x64.zip
+release-artifacts/

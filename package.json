@@ -11,7 +11,8 @@
     "test": "npm run test --workspace @meditor/editor",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "build": "npm run build --workspace @meditor/editor",
-    "lint": "biome lint ."
+    "lint": "biome lint .",
+    "sync:consumers": "node scripts/sync-consumers.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.4"

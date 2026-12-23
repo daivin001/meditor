@@ -32,6 +32,20 @@
   line-height: 1.5rem;
   color: var(--zt-fg);
   outline: none;
+  /* 点击公式块进入编辑态时,ProseMirror 对整块建 NodeSelection 并给根节点挂
+   * .ProseMirror-hideselection(其 caret-color: transparent 会被 textarea 继承),
+   * 导致源码输入框光标不可见;此处显式恢复光标颜色。 */
+  caret-color: var(--zt-primary);
+}
+
+/* 同理,.ProseMirror-hideselection *::selection 会让 textarea 内的选区高亮不可见;
+ * 用元素+类选择器抬高优先级,避免受源顺序影响。 */
+.zt-md-editor textarea.zt-md-math-block-textarea::selection {
+  background: color-mix(in srgb, var(--zt-primary) 24%, transparent);
+}
+
+.zt-md-editor textarea.zt-md-math-block-textarea::-moz-selection {
+  background: color-mix(in srgb, var(--zt-primary) 24%, transparent);
 }
 
 .zt-md-editor .zt-md-math-block-preview {

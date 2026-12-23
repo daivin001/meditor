@@ -1,0 +1,62 @@
+{
+  "$comment": "MEditor 升级「面（face）」注册表（版本号三位 a.b.c + 面管辖）。面 = 安装根下的一组路径，由某个版本位（major/minor/patch）管辖。变更该面的版本必须**整面携带**（不是只带差异文件）——面是自足的最小单位。MEditor 当前只有 app 面（壳 + 前端 dist）：无 Node 引擎 sidecar、无本地模型，全量包的其余部分（Electron 运行时 / 启动器 meditor.sh）不可增量，归全量包管辖。",
+  "versionPolicy": {
+    "$comment": "版本号三位语义：a.b.c。a 变 = 必须走全量包（Electron 运行时/启动器/安装布局无法增量替换）；c 变 = app 面变了 → 整面随包。MEditor 无 b 位管辖面（minorFaces 空）——b 位当前禁用变更（升 b 会被面闸拒绝），留作未来扩展位（如引入 Node 引擎/模型面）。",
+    "major": "全量包（不可增量）：Electron 运行时、启动器 meditor.sh、使用说明、安装布局",
+    "minorFaces": [],
+    "patchFaces": [
+      "app"
+    ],
+    "alwaysCarriedFaces": [
+      "app"
+    ],
+    "alwaysCarriedWhy": "app 面必须每个包都带：壳 + 前端 dist 是高频变更面。升级包零脚本：执行器三件（autoupdate.sh / update-verify.mjs / update-pubkey.pem）与手动升级入口 upgrade.sh 只随全量包安装（retained.paths）。"
+  },
+  "faces": {
+    "app": {
+      "paths": [
+        "resources/app"
+      ],
+      "replaceDirs": [
+        "resources/app/dist"
+      ],
+      "owner": "patch",
+      "why": "壳（main.js/preload.js）+ 前端 dist：小、常变——每包整面携带，c 级补丁只带这一面。执行器三件移出本面（归 retained，只随全量包安装）。",
+      "requiredPaths": [
+        "resources/app/main.js",
+        "resources/app/preload.js",
+        "resources/app/package.json",
+        "resources/app/index.html",
+        "resources/app/icon.png"
+      ],
+      "requiredDirs": [
+        "resources/app/dist/assets"
+      ],
+      "requiredDirsWhy": "前端资产目录必须随包（哈希资产每次构建全量更名，靠整目录替换语义清旧）",
+      "replaceDirsWhy": "只整目录替换 dist（vite 哈希资产需清旧）；resources/app 根下的固定名文件走「整面携带 + 逐文件覆盖 + 墓碑删除」——不整体替换，避免嵌套整目录替换把回滚备份搞乱"
+    }
+  },
+  "pinned": {
+    "$comment": "钉住文件：**信任锚**（update-pubkey.pem）不得由升级包更换。它定义「今后哪些签名算数」——锚只随全量包（人工换装）轮换。",
+    "paths": [
+      "resources/app/update-pubkey.pem"
+    ]
+  },
+  "alwaysCarried": {
+    "$comment": "升级包**零脚本**：执行器三件与手动升级入口只随全量包安装，升级包只带清单+签名+载荷（升级包是数据，执行器是代码，边界不能糊）。增量包不带时安装根保留老件继续服务（retained.paths 豁免漏带闸）。",
+    "paths": []
+  },
+  "history": {
+    "$comment": "升级记录：清单的 history 字段（被签名覆盖，不可篡改）逐版记录「版本号 + seq + 该版各面摘要 + 包文件名/摘要」。装机侧据此算出「你缺哪一面 / 那一面是哪个版本引入的」。history 是清单的一部分（随清单签名），不是可独立信任的旁路文件。",
+    "maxEntries": 64
+  },
+  "retained": {
+    "$comment": "这些文件升级包**不携带**、安装根**保留**（豁免「上一版有本版没带」的漏带闸）——老执行器/手动升级入口继续服务；其更新只随全量包。",
+    "paths": [
+      "resources/app/autoupdate.sh",
+      "resources/app/update-verify.mjs",
+      "resources/app/update-pubkey.pem",
+      "upgrade.sh"
+    ]
+  }
+}

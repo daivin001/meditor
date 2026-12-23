@@ -75,7 +75,9 @@ export type SharedIconName =
   | 'deleteRow'
   | 'deleteColumn'
   | 'mergeCells'
-  | 'splitCells';
+  | 'splitCells'
+  // 宿主扩展入口触发钮(IconPark file-addition-one 折算)。
+  | 'fileAddition';
 
 /**
  * 内置图标 path 表(lucide 线条风,24x24 stroke)。
@@ -164,7 +166,10 @@ const ICON_PATHS: Record<SharedIconName, string> = {
     '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 10h18M10 3v7"/><path d="m13 14 4 4m0-4-4 4"/>',
   // splitCells:一格拆分为两格(lucide split 风格)。
   splitCells:
-    '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 10h18M12 10v11"/><path d="m9 14-2 2 2 2"/>'
+    '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 10h18M12 10v11"/><path d="m9 14-2 2 2 2"/>',
+  // fileAddition:IconPark "file-addition-one"(文档折角 + 加号;48/4 折算 24/2)。
+  fileAddition:
+    '<path d="M20 11.5V7l-4.5-5H5a1 1 0 0 0-1 1v18a1 1 0 0 0 1 1h6"/><path d="M16.5 14.5v7"/><path d="M13 18h7"/><path d="M15 2v5h5"/>'
 };
 
 /**

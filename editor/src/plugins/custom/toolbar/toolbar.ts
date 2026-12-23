@@ -12,6 +12,7 @@ import type {
   EditorI18nMessages,
   EditorShortcutMode,
   ImageUploadConfig,
+  MeditorExtensionMenuConfig,
   ToolbarAlign,
   ToolbarCommand,
   ToolbarItem,
@@ -57,6 +58,8 @@ export interface ToolbarPluginOptions {
   background?: string;
   /** 是否只读(只读时工具栏隐藏)。 */
   readOnly?: boolean;
+  /** 宿主扩展入口配置(emoji 右侧扩展下拉;未配置不渲染)。 */
+  extensionMenu?: MeditorExtensionMenuConfig;
   /** 图片上传配置(图片按钮使用)。 */
   imageUpload?: ImageUploadConfig;
   /** 打开搜索面板回调(搜索按钮使用)。 */
@@ -110,6 +113,7 @@ export const createToolbarPlugin = (options: ToolbarPluginOptions) => {
           messages: options.messages,
           shortcutMode: options.shortcutMode,
           items,
+          extensionMenu: options.extensionMenu,
           onCommand: handleCommand,
         });
 

@@ -1,9 +1,10 @@
 /**
  * scripts/bump-version.mjs — 打包前把客户端 patch 版本号 +1
  *
- * 同步更新四处版本号:package.json / package-lock.json(顶层与 packages."" 两处) /
+ * 同步更新五处版本号:package.json / package-lock.json(顶层与 packages."" 两处) /
  * src-tauri/tauri.conf.json / src-tauri/Cargo.toml(Cargo.lock 由 cargo 在构建时
- * 自动跟进)。用法:`npm run package`。
+ * 自动跟进) / electron-linux/app/package.json(麒麟 Electron 壳——Linux 组装脚本
+ * 从它派生包名,与 tauri.conf 双向互检,见打包 skill 规则①)。用法:`npm run package`。
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +17,7 @@ const pkgPath = path.join(root, 'package.json');
 const lockPath = path.join(root, 'package-lock.json');
 const confPath = path.join(root, 'src-tauri/tauri.conf.json');
 const cargoPath = path.join(root, 'src-tauri/Cargo.toml');
+const electronPkgPath = path.join(root, 'electron-linux/app/package.json');
 
 const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
 const version = pkg.version;
@@ -48,4 +50,11 @@ bumpJson(pkgPath, version);
 bumpLock(lockPath);
 bumpJson(confPath, version);
 bumpCargo(cargoPath);
+// electron-linux/app/package.json 缺席或版本已漂移时不阻断 Windows-only 打包
+// (打麒麟包前组装脚本有版本互检闸,漂移会被拦下)。
+try {
+  bumpJson(electronPkgPath, version);
+} catch {
+  console.log('[bump-version] electron-linux/app/package.json 缺席或版本漂移——跳过(打麒麟包前需手工对齐)');
+}
 console.log(`[bump-version] ${version} → ${next}`);

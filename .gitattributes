@@ -1,0 +1,5 @@
+# 麒麟打包链：shell 脚本行尾必须 LF（麒麟 dash 对 CRLF 报 `set: Illegal option -`，
+# 执行器/启动器直接不跑——见打包 skill 在案坑册）。checkout 归一 + 防止 Windows
+# 工作区脚本改写回潮。
+*.sh text eol=lf
+*.mjs text eol=lf

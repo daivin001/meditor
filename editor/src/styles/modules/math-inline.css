@@ -67,6 +67,18 @@
   line-height: 1.5rem;
   color: var(--zt-fg);
   outline: none;
+  /* 行内公式以 NodeSelection 选中时根节点挂 .ProseMirror-hideselection,
+   * 其 caret-color: transparent 会被 input 继承;显式恢复光标颜色。 */
+  caret-color: var(--zt-primary);
+}
+
+/* 同理恢复选区高亮(元素+类选择器抬高优先级,避免受源顺序影响)。 */
+.zt-md-editor input.zt-md-math-inline-editor-input::selection {
+  background: color-mix(in srgb, var(--zt-primary) 24%, transparent);
+}
+
+.zt-md-editor input.zt-md-math-inline-editor-input::-moz-selection {
+  background: color-mix(in srgb, var(--zt-primary) 24%, transparent);
 }
 
 .zt-md-editor .zt-md-math-inline-editor-preview {

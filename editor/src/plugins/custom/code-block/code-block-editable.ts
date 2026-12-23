@@ -13,6 +13,7 @@ import {
   isCodeBlockAutoPreviewLanguage,
   isCodeBlockPreviewLanguage,
   normalizeCodeBlockLanguage,
+  resolveCodeBlockDisplayLanguage,
   resolveCodeBlockLanguageLabel,
   resolveLanguageOptions,
   type CodeLanguageOption
@@ -227,9 +228,11 @@ class CodeBlockEditableNodeView implements NodeView {
     }
 
     this.contentDOM.setAttribute('data-language', normalizeCodeBlockLanguage(language));
-    // 触发钮展示最新语言展示名。
+    // 触发钮展示最新语言展示名;语言下拉的当前项按展示语言解析(数据格式围栏
+    // 内容无法识别时按纯文本展示,与普通 text 代码块一致)。
+    const displayLanguage = resolveCodeBlockDisplayLanguage(language);
     const label = resolveCodeBlockLanguageLabel(language);
-    this.langTrigger.dataset.language = normalizeCodeBlockLanguage(language);
+    this.langTrigger.dataset.language = displayLanguage;
     this.langTrigger.setAttribute('aria-label', label);
     this.langTriggerLabel.textContent = label;
   }

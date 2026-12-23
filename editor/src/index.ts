@@ -14,3 +14,7 @@ export * from './collab';
 export * from './utils/layout-block-export';
 // 布局指令解析(meditor-layout JSON → 渲染效果)。
 export * from './utils/layout-directive';
+// 通用外部结构化内容块:公开类型 + 协议纯函数 + 注册表构建。
+export * from './plugins/custom/embed-block/embed-block-types';
+export * from './plugins/custom/embed-block/embed-block-payload';
+export * from './plugins/custom/embed-block/embed-block-registry';

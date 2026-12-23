@@ -18,6 +18,7 @@ import type {
   EditorLocale,
   EditorShortcutMode,
   ImageUploadConfig,
+  SlashMenuCommand,
   SlashMenuConfig,
   SlashMenuItem,
 } from '../../../types/editor';
@@ -377,6 +378,13 @@ export const createSlashMenuPlugin = (options: SlashMenuPluginOptions) => {
       if (!removedSlashQuery && !wasPinned) {
         return;
       }
+      // 宿主扩展项:onSelect 存在时优先于内置命令分发(文档插入逻辑由宿主自治;
+      // slash 查询词已删除,光标就位后回调)。
+      if (typeof item.onSelect === 'function') {
+        menuView.setVisible(false);
+        item.onSelect();
+        return;
+      }
       if (item.command === 'image') {
         menuView.setVisible(false);
         if (options.messages) {
@@ -401,8 +409,8 @@ export const createSlashMenuPlugin = (options: SlashMenuPluginOptions) => {
         }
         return;
       }
-      // 当前命令是否执行成功。
-      const success = runSlashCommand(currentView, item.command);
+      // 当前命令是否执行成功(此处 item 无 onSelect——宿主扩展项已在上方提前返回)。
+      const success = runSlashCommand(currentView, item.command as SlashMenuCommand);
       if (!success) {
         return;
       }

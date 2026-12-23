@@ -6,7 +6,7 @@
  *   renderIfNeeded / setVisible / isVisible / updatePosition /
  *   updatePositionContext / scrollActiveItemIntoView / destroy / menu
  */
-import type { EditorShortcutMode, SlashMenuItem } from '../../../types/editor';
+import type { EditorShortcutMode, SlashMenuCommand, SlashMenuItem } from '../../../types/editor';
 import { resolveSlashMenuShortcutLabels } from '../block-transform';
 import { createSharedIcon } from '../../../icons';
 
@@ -102,15 +102,27 @@ export const createSlashMenuViewController = (
       // listbox/option 语义:键盘与读屏一致。
       itemEl.setAttribute('role', 'option');
       itemEl.setAttribute('aria-selected', index === activeIndex ? 'true' : 'false');
-      // 图标(共享图标库,未知键回退 paragraph)。
-      itemEl.appendChild(createSharedIcon(item.icon ?? 'paragraph', { size: 16, strokeWidth: 2, className: `${ITEM_CLASS}-icon` }));
+      // 图标:宿主内联 SVG 优先(受信);否则共享图标库键名(未知键回退 paragraph)。
+      if (item.svg) {
+        const svgHost = document.createElement('span');
+        svgHost.className = `${ITEM_CLASS}-icon`;
+        svgHost.setAttribute('aria-hidden', 'true');
+        svgHost.innerHTML = [
+          '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"',
+          ' fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"',
+          ` stroke-linejoin="round">${item.svg}</svg>`,
+        ].join('');
+        itemEl.appendChild(svgHost);
+      } else {
+        itemEl.appendChild(createSharedIcon(item.icon ?? 'paragraph', { size: 16, strokeWidth: 2, className: `${ITEM_CLASS}-icon` }));
+      }
       // 文案。
       const label = document.createElement('span');
       label.className = `${ITEM_CLASS}-label`;
       label.textContent = item.label;
       itemEl.appendChild(label);
-      // 快捷键提示。
-      const shortcutLabel = shortcutLabels[item.command];
+      // 快捷键提示(宿主扩展项无内置快捷键,索引不到即不渲染)。
+      const shortcutLabel = shortcutLabels[item.command as SlashMenuCommand];
       if (shortcutLabel) {
         const shortcut = document.createElement('kbd');
         shortcut.className = `${ITEM_CLASS}-shortcut`;

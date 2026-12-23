@@ -102,14 +102,15 @@ const DEFAULT_SLASH_MENU_ITEMS_EN_US: SlashMenuItem[] = [
 ];
 
 /**
- * 构建最终菜单项配置。
+ * 构建最终菜单项配置(宿主 customItems 追加到内置/显式集尾部;扩展项与内置项
+ * 共用同一过滤、渲染与执行管线)。
  */
 export const resolveSlashMenuItems = (config?: SlashMenuConfig, locale: EditorLocale = 'zh-CN'): SlashMenuItem[] => {
-  if (config?.items && config.items.length > 0) {
-    return config.items;
-  }
-
-  return locale === 'en-US' ? DEFAULT_SLASH_MENU_ITEMS_EN_US : DEFAULT_SLASH_MENU_ITEMS_ZH_CN;
+  const base = config?.items && config.items.length > 0
+    ? config.items
+    : (locale === 'en-US' ? DEFAULT_SLASH_MENU_ITEMS_EN_US : DEFAULT_SLASH_MENU_ITEMS_ZH_CN);
+  const customItems = config?.customItems ?? [];
+  return customItems.length > 0 ? [...base, ...customItems] : base;
 };
 
 /**
@@ -201,7 +202,7 @@ const getSlashQueryAtCursor = (view: unknown): string | null => {
  * 按查询词过滤 slash 菜单项(子串匹配:「书签」可命中「网页书签」;
  * 拼音匹配:全拼「shujubiao」或首字母「sjb」可命中「CSV数据」等中文文案)。
  */
-const filterSlashMenuItems = (items: SlashMenuItem[], query: string | null): SlashMenuItem[] => {
+export const filterSlashMenuItems = (items: SlashMenuItem[], query: string | null): SlashMenuItem[] => {
   if (query === null || query.length === 0) {
     return items;
   }
@@ -209,8 +210,8 @@ const filterSlashMenuItems = (items: SlashMenuItem[], query: string | null): Sla
   // 统一小写查询词。
   const normalizedQuery = query.toLowerCase();
   return items.filter((item) => {
-    // 可匹配字段集合(直接子串或拼音命中,任一字段命中即保留)。
-    const candidates = [item.label, item.group, item.command, item.id];
+    // 可匹配字段集合(直接子串或拼音命中,任一字段命中即保留;keywords 为宿主扩展项的额外词)。
+    const candidates = [item.label, item.group, item.command, item.id, ...(item.keywords ?? [])];
     return candidates.some((candidate) => matchesSlashQuery(String(candidate), normalizedQuery));
   });
 };

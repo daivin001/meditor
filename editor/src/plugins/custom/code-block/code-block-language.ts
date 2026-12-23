@@ -8,6 +8,7 @@ import type { GetNodeSchema } from '@milkdown/utils';
 import { refractor } from 'refractor';
 import type { EditorI18nMessages } from '../../../types/editor';
 import { MERMAID_LANGUAGE } from './code-block-mermaid';
+import { isJsondataViewFenceLang } from '../jsondata-view/jsondata-view-plugin';
 
 // 纯文本语言值。
 export const PLAIN_TEXT_LANGUAGE_VALUE = 'text';
@@ -86,12 +87,24 @@ const LANGUAGE_LABEL_MAP: Record<string, string> = {
 };
 
 /**
+ * 解析代码块的展示语言(语言签 / 语言下拉当前项)。内容无法识别的数据格式围栏
+ * (jsondata-view:<kind> / 旧 meditor-db)在解析层保留为普通代码块,这里统一按
+ * 纯文本(text)展示——与普通 ```text 代码块观感与操作完全一致;节点存储的
+ * language 原样保留(内容修好后自动转回数据视图),用户在语言下拉里显式改选
+ * 即视为改成真正的代码块。
+ */
+export const resolveCodeBlockDisplayLanguage = (language: string): string => {
+  const normalizedLanguage = normalizeCodeBlockLanguage(language);
+  return isJsondataViewFenceLang(normalizedLanguage) ? PLAIN_TEXT_LANGUAGE_VALUE : normalizedLanguage;
+};
+
+/**
  * 解析代码块语言的展示名(如小的语言值 typescript → 'TypeScript')。
  */
 export const resolveCodeBlockLanguageLabel = (language: string): string => {
-  const normalizedLanguage = normalizeCodeBlockLanguage(language);
+  const displayLanguage = resolveCodeBlockDisplayLanguage(language);
 
-  return LANGUAGE_LABEL_MAP[normalizedLanguage] ?? normalizedLanguage;
+  return LANGUAGE_LABEL_MAP[displayLanguage] ?? displayLanguage;
 };
 
 /**

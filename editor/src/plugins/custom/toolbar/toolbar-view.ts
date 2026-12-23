@@ -4,7 +4,7 @@
  * 负责工具栏 DOM 构建、激活态刷新与块转换下拉面板开合;
  * 插件生命周期(toolbar.ts)负责事务订阅与命令分发。
  */
-import type { BlockTransformCommand, EditorI18nMessages, EditorShortcutMode, ToolbarCommand, ToolbarItem } from '../../../types/editor';
+import type { BlockTransformCommand, EditorI18nMessages, EditorShortcutMode, MeditorExtensionMenuConfig, ToolbarCommand, ToolbarItem } from '../../../types/editor';
 import { createSharedIcon } from '../../../icons';
 import { resolveActiveBlockTransformCommands, resolveCurrentBlockTransformCommand } from '../block-transform';
 import { isToolbarCommandActive } from './toolbar-commands';
@@ -41,6 +41,10 @@ export interface ToolbarViewOptions {
   shortcutMode: EditorShortcutMode;
   /** 工具栏项配置。 */
   items: ToolbarItem[];
+  /**
+   * 宿主扩展入口(emoji 按钮右侧的扩展下拉;未配置/空集时不渲染,内置工具栏不变)。
+   */
+  extensionMenu?: MeditorExtensionMenuConfig;
   /** 命令点击回调(返回 false 时不下拉收起等后续处理由调用方定);附带触发按钮元素供锚定浮层。 */
   onCommand: (command: ToolbarCommand, anchorEl?: HTMLElement) => void;
 }
@@ -98,6 +102,8 @@ export const createToolbarViewController = (options: ToolbarViewOptions) => {
   let aiActive = false;
   /** AI 按钮常规标题(展开后切收起文案用)。 */
   const aiDefaultTitle = titleMap.ai;
+  /** 扩展入口销毁钩子(外部点击监听等随视图销毁回收)。 */
+  const extDestroyHooks: Array<() => void> = [];
 
   /**
    * 取翻译按钮(按 items 渲染,未配置时为 null)。
@@ -418,6 +424,165 @@ export const createToolbarViewController = (options: ToolbarViewOptions) => {
     appendCommandButton(item);
   });
 
+  // ===== 宿主扩展入口(emoji 按钮右侧;未配置时不渲染,内置工具栏不变) =====
+  // 与块转换下拉同款交互:点击开合、外部点击收起、Arrow/Enter/Escape 键盘导航;
+  // 菜单项执行完全交给宿主 onClick(不经 runToolbarCommand 命令分发)。
+  const extensionMenu = options.extensionMenu;
+  if (extensionMenu && extensionMenu.items.length > 0) {
+    /** 扩展下拉面板。 */
+    const extDropdown = document.createElement('div');
+    extDropdown.className = DROPDOWN_CLASS;
+    extDropdown.style.display = 'none';
+    extDropdown.setAttribute('role', 'menu');
+
+    /** 扩展触发钮。 */
+    const extTrigger = document.createElement('button');
+    extTrigger.type = 'button';
+    extTrigger.className = BUTTON_CLASS;
+    extTrigger.dataset.command = 'extensions';
+    extTrigger.setAttribute('aria-haspopup', 'menu');
+    extTrigger.setAttribute('aria-expanded', 'false');
+    extTrigger.title = extensionMenu.title ?? '扩展';
+    extTrigger.setAttribute('aria-label', extTrigger.title);
+    extTrigger.appendChild(
+      createSharedIcon('fileAddition', {
+        size: TOOLBAR_ICON_SIZE,
+        strokeWidth: TOOLBAR_ICON_STROKE_WIDTH,
+        className: `${BUTTON_CLASS}-icon`
+      })
+    );
+
+    /** 扩展面板展开/收起。 */
+    const setExtOpen = (open: boolean): void => {
+      extDropdown.style.display = open ? 'block' : 'none';
+      extTrigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) {
+        // 定位:触发钮正下方;面板右缘贴工具栏右沿时向左收(对齐块转换面板语义)。
+        const dropdownLeft = Math.min(
+          extTrigger.offsetLeft,
+          Math.max(8, root.clientWidth - extDropdown.offsetWidth - 8)
+        );
+        extDropdown.style.left = `${dropdownLeft}px`;
+        extTrigger.focus();
+      }
+    };
+    const isExtOpen = (): boolean => extDropdown.style.display === 'block';
+
+    extTrigger.addEventListener('mousedown', (event) => {
+      event.preventDefault();
+    });
+    extTrigger.addEventListener('click', (event) => {
+      event.preventDefault();
+      setExtOpen(!isExtOpen());
+    });
+    extTrigger.addEventListener('keydown', (event) => {
+      if (!isExtOpen()) {
+        return;
+      }
+      const count = extItemButtons.length;
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        if (count === 0) return;
+        const current = extItemButtons.findIndex((b) => b.getAttribute('aria-selected') === 'true');
+        const next = event.key === 'ArrowDown'
+          ? (current + 1) % count
+          : (current - 1 + count) % count;
+        extItemButtons.forEach((b, i) => {
+          b.setAttribute('aria-selected', i === next ? 'true' : 'false');
+        });
+        return;
+      }
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        const target = extItemButtons.find((b) => b.getAttribute('aria-selected') === 'true');
+        if (target) {
+          setExtOpen(false);
+          (target.dataset.extIndex ? extItems[Number(target.dataset.extIndex)] : undefined)?.onClick();
+        }
+        return;
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setExtOpen(false);
+        extTrigger.focus();
+      }
+    });
+
+    /** 菜单项对象集合(键盘 Enter 执行用)。 */
+    const extItems: MeditorExtensionMenuConfig['items'] = [];
+    /** 菜单项按钮集合(键盘导航用)。 */
+    const extItemButtons: HTMLButtonElement[] = [];
+    extensionMenu.items.forEach((item, index) => {
+      const itemButton = document.createElement('button');
+      itemButton.type = 'button';
+      itemButton.className = `${DROPDOWN_CLASS}-item`;
+      itemButton.dataset.extIndex = String(index);
+      itemButton.setAttribute('role', 'menuitem');
+      itemButton.setAttribute('aria-selected', index === 0 ? 'true' : 'false');
+      if (item.description) {
+        itemButton.title = item.description;
+      }
+      // 图标:宿主内联 SVG 优先(受信);否则共享图标库键名(未知回退 paragraph)。
+      if (item.svg) {
+        const svgHost = document.createElement('span');
+        svgHost.className = `${DROPDOWN_CLASS}-item-icon`;
+        svgHost.setAttribute('aria-hidden', 'true');
+        svgHost.innerHTML =
+          `<svg xmlns="http://www.w3.org/2000/svg" width="${TOOLBAR_ICON_SIZE}" height="${TOOLBAR_ICON_SIZE}"` +
+          ` viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${TOOLBAR_ICON_STROKE_WIDTH}"` +
+          ` stroke-linecap="round" stroke-linejoin="round">${item.svg}</svg>`;
+        itemButton.appendChild(svgHost);
+      } else {
+        itemButton.appendChild(
+          createSharedIcon(item.icon ?? 'paragraph', {
+            size: TOOLBAR_ICON_SIZE,
+            strokeWidth: TOOLBAR_ICON_STROKE_WIDTH,
+            className: `${DROPDOWN_CLASS}-item-icon`
+          })
+        );
+      }
+      const label = document.createElement('span');
+      label.className = `${DROPDOWN_CLASS}-item-label`;
+      label.textContent = item.label;
+      itemButton.appendChild(label);
+      itemButton.addEventListener('mousedown', (event) => {
+        event.preventDefault();
+      });
+      itemButton.addEventListener('click', (event) => {
+        event.preventDefault();
+        setExtOpen(false);
+        item.onClick();
+      });
+      extDropdown.appendChild(itemButton);
+      extItems.push(item);
+      extItemButtons.push(itemButton);
+    });
+
+    // 位置:emoji 按钮右侧(用户裁决);emoji 被剔除/未渲染时退化为工具栏末尾。
+    const emojiButton = root.querySelector<HTMLButtonElement>('button[data-command="emoji"]');
+    if (emojiButton?.nextSibling) {
+      root.insertBefore(extTrigger, emojiButton.nextSibling);
+    } else {
+      root.appendChild(extTrigger);
+    }
+    root.appendChild(extDropdown);
+
+    // 外部点击收起(文档捕获相;与块转换下拉同一 listener 语义分开挂,互不影响)。
+    const handleExtDocumentMouseDown = (event: MouseEvent): void => {
+      if (!isExtOpen()) {
+        return;
+      }
+      const target = event.target as Node | null;
+      if (root.contains(target)) {
+        return;
+      }
+      setExtOpen(false);
+    };
+    document.addEventListener('mousedown', handleExtDocumentMouseDown, true);
+    // 面板随触发钮销毁(controller.destroy 移除 root 时一并带走)。
+    extDestroyHooks.push(() => document.removeEventListener('mousedown', handleExtDocumentMouseDown, true));
+  }
+
   // 构建下拉面板内容(块转换菜单项;listbox/option 语义 + 键盘导航)。
   const blockTransformItems = resolveSelectionBlockTransformItems(messages, shortcutMode);
   blockDropdown.setAttribute('role', 'listbox');
@@ -735,6 +900,7 @@ export const createToolbarViewController = (options: ToolbarViewOptions) => {
         clearTimeout(translateFailedTimer);
         translateFailedTimer = null;
       }
+      extDestroyHooks.forEach((hook) => hook());
       layoutObserver.disconnect();
       window.removeEventListener('resize', handleWindowResize);
       document.removeEventListener('mousedown', handleDocumentMouseDown, true);

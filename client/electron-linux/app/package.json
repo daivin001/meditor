@@ -1,0 +1,7 @@
+{
+  "name": "meditor-linux-shell",
+  "private": true,
+  "version": "0.1.10",
+  "description": "MEditor Linux 壳(Electron 免安装形态)——版本与 client/package.json、src-tauri/tauri.conf.json 三处一致",
+  "main": "main.js"
+}

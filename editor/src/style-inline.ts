@@ -13,9 +13,10 @@ import editorCss from './styles/editor.css?inline';
 import blockHandleCss from './plugins/custom/block-handle/block-handle.css?inline';
 import toolbarCss from './plugins/custom/toolbar/toolbar.css?inline';
 import mtableBlockCss from './plugins/custom/mtable/mtable-block.css?inline';
+import embedBlockCss from './plugins/custom/embed-block/embed-block.css?inline';
 // mtable 组件包自带样式(canvas 表格视觉),随包源码一并合并。
 import mtableCss from '../packages/mtable/src/styles/mtable.css?inline';
 
-/** meditor 全部样式的合并 CSS 文本(katex + editor + block-handle + toolbar + mtable) */
+/** meditor 全部样式的合并 CSS 文本(katex + editor + block-handle + toolbar + mtable + embed-block) */
 export const meditorStyleText: string =
-  `${katexCss}\n${editorCss}\n${blockHandleCss}\n${toolbarCss}\n${mtableBlockCss}\n${mtableCss}`;
+  `${katexCss}\n${editorCss}\n${blockHandleCss}\n${toolbarCss}\n${mtableBlockCss}\n${embedBlockCss}\n${mtableCss}`;

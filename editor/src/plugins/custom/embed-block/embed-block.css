@@ -1,0 +1,89 @@
+/**
+ * embed-block.css — 通用外部结构化内容块(降级卡 + 宿主容器)
+ *
+ * 扩展自渲染的内容在 .zt-md-embed-host 内(样式由宿主自治);
+ * 这里只管块的边距/降级卡外观。作用域挂 .zt-md 根类,与其它模块一致。
+ */
+
+.zt-md .zt-md-embed-block {
+  margin: 8px 0;
+}
+
+.zt-md .zt-md-embed-host {
+  min-width: 0;
+}
+
+/* --- 通用降级卡(未注册 type / 未知 version / 数据损坏) --- */
+
+.zt-md .zt-md-embed-fallback {
+  border: 1px solid var(--zt-md-border, #d8d8d8);
+  border-radius: 8px;
+  background: var(--zt-md-panel, #fafafa);
+  padding: 10px 14px;
+  color: var(--zt-md-text, #333);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.zt-md .zt-md-embed-fallback-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.zt-md .zt-md-embed-fallback-type {
+  display: inline-block;
+  font-size: 11px;
+  font-family: var(--zt-md-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  color: var(--zt-md-text-secondary, #888);
+  background: var(--zt-md-border-light, #eee);
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+
+.zt-md .zt-md-embed-fallback-version {
+  display: inline-block;
+  font-size: 11px;
+  color: var(--zt-md-warning, #b8860b);
+  background: var(--zt-md-warning-bg, #fdf3d8);
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+
+.zt-md .zt-md-embed-fallback-title {
+  margin-top: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--zt-md-text, #333);
+  word-break: break-word;
+}
+
+.zt-md .zt-md-embed-fallback-text {
+  margin-top: 4px;
+  color: var(--zt-md-text-secondary, #666);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.zt-md .zt-md-embed-fallback-notice {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--zt-md-text-tertiary, #999);
+}
+
+.zt-md .zt-md-embed-broken {
+  border-style: dashed;
+}
+
+.zt-md .zt-md-embed-broken-raw {
+  margin: 6px 0 0;
+  padding: 8px;
+  font-family: var(--zt-md-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12px;
+  background: var(--zt-md-border-light, #eee);
+  border-radius: 6px;
+  overflow: auto;
+  max-height: 200px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}

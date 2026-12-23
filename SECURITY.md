@@ -47,6 +47,38 @@ MEditor 是 Typora 类桌面 Markdown 编辑器，会打开**任意来源的 .md
 - Tauri capability 最小化：仅 `core:window`（自绘标题栏控制）与 dialog 插件
 - 单实例转发只传递存在的文件路径，字符串不进入任何求值上下文
 
+### 桌面壳防线（麒麟 Electron 侧）
+
+Electron 壳（`client/electron-linux/app/`）把 Rust IPC 面逐命令对齐，并补齐
+Tauri ACL 桥在 Electron 下的等价防线：
+
+- **IPC 单入口 + 发送方校验**：全部命令走 `meditor:invoke`，handler 校验
+  `event.sender === 主窗口 webContents`，其他 frame/来源一律拒绝
+- **文件域许可表**（`file-roots.json`，壳侧持久化）：IPC 路径只放行用户亲手经壳
+  中介过的域——CLI 启动文件 / 打开与保存对话框结果 / 拖入文件 / 会话恢复页签
+  及其所在目录（相对图片、`${文档名}.assets`、导出内嵌图）。登记点全部在壳侧，
+  渲染进程不可注入；`assertPathAllowed` 对域外路径 fail-closed
+- **图片与暂存落盘包含性二次校验**：`sanitizeFilename` 剥离分隔符后仍断言
+  落点 startsWith 域根（`${文档名}.assets/`、`%TEMP%/meditor-upload/`）
+- **上传命令只吃暂存目录路径**：`run_upload_command` 拒绝暂存目录外的
+  imagePath；命令模板由壳侧配置持有，不经 IPC 传命令体
+- **`http_post_json` SSRF 收敛**：仅 http/https、无凭据、请求体 ≤1MB、
+  DNS 解析后逐 IP 校验仅限本机/内网段（127/8、RFC1918、fc00::/7）——图床 POST
+  的目标是用户配置的 PicGo server（本机/局域网 HTTP 服务），放行公网地址等于
+  给渲染进程开任意 POST 出口
+
+对应策略声明：`.mimosa/security-policy.json`。
+
+### Electron 侧已知设计取舍（评审记录）
+
+1. **按命令行参数读取启动文档**是核心功能（打开用户指定文件），非漏洞；
+   污点引擎会把 argv → 文件读取记为 candidate，文件域模型将其限定为
+   「用户指定过的那份文件」。
+2. 许可域根用 `path.resolve` 而非 realpath（新保存文件所在目录尚不存在会抛错），
+   符号链接绕过域检查为已知残留风险；单用户桌面编辑器下风险面 = 用户已触达的
+   文件域。
+3. `http_post_json` DNS 解析校验后 fetch 仍会二次解析，rebinding 残留窗口已知。
+
 ### 已知边界（非漏洞，但你应当知道）
 
 1. **CSP 为 null**：沙箱 iframe 是内容防线的一部分。CSP 收紧在路线图上

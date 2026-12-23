@@ -1,7 +1,8 @@
 /**
  * renderer.ts — @meditor/jsonview 渲染入口
  *
- * createJsonview 挂载数据库视图:围栏 JSON → parse(降级提示)→ 顶栏 + 活动视图;
+ * createJsonview 挂载数据库视图:围栏 JSON → parse → 顶栏 + 活动视图
+ * (非法内容在解析层就降级为普通代码块,不会进入本渲染器;防御性兜底为空视图);
  * - 顶栏单行:数据库名称(左,行内编辑)+ 控制区(右):撤销/重做 → 视图下拉
  *   (表格/看板/画廊/列表/日历/甘特图/文本共 7 种)→ CSV 导入/导出 → 筛选排序(⚙);
  *   初始视图种类由宿主经 viewKind 传入(块标签解析),用户切换视图时经
@@ -127,9 +128,8 @@ interface JsonviewViewInstance {
  * 创建数据库视图实例(围栏数据格式 + Table/Kanban/Gallery/List/Calendar/Gantt/Text
  * 七种视图)。
  *
- * @param options 视图配置:挂载根节点、初始围栏体 JSON(非法内容内部降级为
- *                只读展示)、初始视图种类、语言与文案覆盖、只读态,以及
- *                文档变更/视图切换回调(宿主据此写回块标签)。
+ * @param options 视图配置:挂载根节点、初始围栏体 JSON、初始视图种类、语言与
+ *                文案覆盖、只读态,以及文档变更/视图切换回调(宿主据此写回块标签)。
  * @returns 视图实例 API:文档读写(setDoc/getDoc)、视图种类切换(setViewKind)、
  *          内部撤销栈(undo/redo)与销毁等。
  */
@@ -162,17 +162,16 @@ export function createJsonview(options: JsonviewOptions): JsonviewApi {
   wrapper.dataset.readOnly = readOnly ? 'true' : 'false';
   root.appendChild(wrapper);
 
-  // 解析初始文档(非法降级:只读提示,不崩编辑器)。
+  // 解析初始文档。非法内容正常情况下到不了这里(解析层只把可解析围栏转成
+  // 数据视图节点,粘贴解析也拒收非法值);防御性兜底:置空文档不崩编辑器,
+  // 顶栏保留、视图区为空。
   const parsed = parseJsonviewValue(initialDoc);
-  /** 当前文档(null = 降级态)。 */
+  /** 当前文档(null = 非法兜底态)。 */
   let currentDoc: JsonviewDoc | null = parsed.ok ? parsed.doc : null;
-
+  /** 当前展示的原始围栏文本(getDoc 在兜底态原样返回)。 */
+  let currentRaw: string = initialDoc;
   if (!parsed.ok) {
-    // 降级提示(数据本身原样保留在围栏里,不会丢失)。
-    const notice = document.createElement('div');
-    notice.className = 'zt-jsonview-invalid';
-    notice.textContent = resolvedMessages.invalidData;
-    wrapper.appendChild(notice);
+    console.warn('[jsonview] invalid data doc, degraded to empty view');
   }
 
   // --- 会话级运行时状态(视图种类初始值来自块标签解析;筛选/排序不持久化) ---
@@ -740,13 +739,15 @@ export function createJsonview(options: JsonviewOptions): JsonviewApi {
     setDoc: (json: string) => {
       const next = parseJsonviewValue(json);
       if (!next.ok) {
+        // 非法内容忽略(数据视图节点不会携带非法值;防御性兜底)。
         return;
       }
       currentDoc = next.doc;
+      currentRaw = json;
       undoStack.reset(serializeJsonviewDoc(currentDoc));
       renderAll();
     },
-    getDoc: () => (currentDoc ? serializeJsonviewDoc(currentDoc) : initialDoc),
+    getDoc: () => (currentDoc ? serializeJsonviewDoc(currentDoc) : currentRaw),
     setViewKind: (kind: JsonviewViewKind) => {
       // 宿主写回(块标签变化联动):幂等,不触发 onChangeViewKind(防回环)。
       if (!JSONVIEW_VIEW_KINDS.includes(kind) || kind === runtime.viewKind) {
@@ -794,8 +795,8 @@ export function createJsonview(options: JsonviewOptions): JsonviewApi {
       undoStack.endReplay();
       renderAll();
     },
-    canUndo: () => undoStack.canUndo(),
-    canRedo: () => undoStack.canRedo(),
+    canUndo: () => currentDoc !== null && undoStack.canUndo(),
+    canRedo: () => currentDoc !== null && undoStack.canRedo(),
     destroy: () => {
       document.removeEventListener('pointerdown', handleGlobalPointerDown);
       activeView?.destroy?.();
@@ -807,7 +808,7 @@ export function createJsonview(options: JsonviewOptions): JsonviewApi {
     },
   };
 
-  // 初始渲染(降级态只有提示,无工具栏)。
+  // 初始渲染(非法兜底态只有顶栏,无视图)。
   if (currentDoc) {
     renderAll();
   }
